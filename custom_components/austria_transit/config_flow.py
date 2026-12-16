@@ -21,10 +21,12 @@ from .const import (
     CONF_VIA_STOP_ID,
     CONF_VIA_STOP_NAME,
     CONF_MAX_DEPARTURES,
+    CONF_DURATION,
     CONF_SCAN_INTERVAL,
     CONF_API_BASE,
     API_BASE_DEFAULT,
     DEFAULT_MAX_DEPARTURES,
+    DEFAULT_DURATION,
     DEFAULT_SCAN_INTERVAL,
 )
 
@@ -122,6 +124,7 @@ class AustriaTransitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Optional(CONF_VIA_STOP, default=""): str,
             vol.Optional(CONF_DIRECTION_FILTER, default=""): str,
             vol.Optional(CONF_MAX_DEPARTURES, default=DEFAULT_MAX_DEPARTURES): vol.All(int, vol.Range(min=1, max=10)),
+            vol.Optional(CONF_DURATION, default=DEFAULT_DURATION): vol.All(int, vol.Range(min=30, max=1440)),
             vol.Optional(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(int, vol.Range(min=30, max=3600)),
             vol.Optional(CONF_API_BASE, default=API_BASE_DEFAULT): str,
         })
@@ -166,6 +169,7 @@ class AustriaTransitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_VIA_STOP_ID: via_stop["id"] if via_stop else "",
             CONF_VIA_STOP_NAME: via_stop["name"] if via_stop else "",
             CONF_MAX_DEPARTURES: p.get(CONF_MAX_DEPARTURES, DEFAULT_MAX_DEPARTURES),
+            CONF_DURATION: p.get(CONF_DURATION, DEFAULT_DURATION),
             CONF_SCAN_INTERVAL: p.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
             CONF_API_BASE: (p.get(CONF_API_BASE) or API_BASE_DEFAULT).rstrip("/"),
         }
@@ -268,6 +272,7 @@ class AustriaTransitOptionsFlow(config_entries.OptionsFlow):
             CONF_VIA_STOP_ID: via_stop["id"] if via_stop else "",
             CONF_VIA_STOP_NAME: via_stop["name"] if via_stop else "",
             CONF_MAX_DEPARTURES: p.get(CONF_MAX_DEPARTURES, DEFAULT_MAX_DEPARTURES),
+            CONF_DURATION: p.get(CONF_DURATION, cur.get(CONF_DURATION, DEFAULT_DURATION)),
             CONF_SCAN_INTERVAL: p.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
             CONF_API_BASE: (p.get(CONF_API_BASE) or cur.get(CONF_API_BASE) or API_BASE_DEFAULT).rstrip("/"),
         }
@@ -283,6 +288,7 @@ class AustriaTransitOptionsFlow(config_entries.OptionsFlow):
             vol.Optional(CONF_VIA_STOP): str,
             vol.Optional(CONF_DIRECTION_FILTER): str,
             vol.Optional(CONF_MAX_DEPARTURES, default=cur.get(CONF_MAX_DEPARTURES, DEFAULT_MAX_DEPARTURES)): vol.All(int, vol.Range(min=1, max=10)),
+            vol.Optional(CONF_DURATION, default=cur.get(CONF_DURATION, DEFAULT_DURATION)): vol.All(int, vol.Range(min=30, max=1440)),
             vol.Optional(CONF_SCAN_INTERVAL, default=cur.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)): vol.All(int, vol.Range(min=30, max=3600)),
             vol.Optional(CONF_API_BASE): str,
         })

@@ -1,6 +1,7 @@
 """Austria Transit API client using ÖBB native HAFAS mgate."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import ssl
 from datetime import datetime, timedelta, timezone
@@ -65,14 +66,31 @@ class AustriaTransitAPI:
         }
 
     async def _post(self, payload: dict) -> dict:
-        async with self._session.post(
-            self._url,
-            json=payload,
-            timeout=aiohttp.ClientTimeout(total=15),
-            ssl=_SSL_CTX,
-        ) as resp:
-            resp.raise_for_status()
-            return await resp.json(content_type=None)
+        last_err: Exception | None = None
+        for attempt in range(2):
+            try:
+                async with self._session.post(
+                    self._url,
+                    json=payload,
+                    timeout=aiohttp.ClientTimeout(total=15),
+                    ssl=_SSL_CTX,
+                ) as resp:
+                    resp.raise_for_status()
+                    return await resp.json(content_type=None)
+            except (aiohttp.ClientConnectionError, TimeoutError) as err:
+                last_err = err
+            except aiohttp.ClientResponseError as err:
+                if err.status < 500:
+                    raise
+                last_err = err
+            if attempt == 0:
+                _LOGGER.debug(
+                    "Transient error contacting Austria Transit API (%s), retrying",
+                    type(last_err).__name__,
+                )
+                await asyncio.sleep(1)
+        assert last_err is not None
+        raise last_err
 
     async def search_stops(self, query: str) -> list[dict[str, Any]]:
         """Search stops by name. Returns [{id, name, products}]."""
@@ -216,11 +234,15 @@ def _parse_dt(date_str: str, time_str: str | None, tz: timezone | None) -> datet
     if not time_str or not date_str:
         return None
     try:
+        days = 0
+        if len(time_str) == 8:
+            days = int(time_str[0:2])
+            time_str = time_str[2:]
         h = int(time_str[0:2])
         m = int(time_str[2:4])
         s = int(time_str[4:6]) if len(time_str) >= 6 else 0
         base = datetime.strptime(date_str, "%Y%m%d")
-        dt = base + timedelta(hours=h, minutes=m, seconds=s)
+        dt = base + timedelta(days=days, hours=h, minutes=m, seconds=s)
         return dt.replace(tzinfo=tz) if tz else dt
     except (ValueError, TypeError, IndexError):
         return None

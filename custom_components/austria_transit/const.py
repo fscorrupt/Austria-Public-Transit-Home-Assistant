@@ -14,12 +14,13 @@ CONF_VIA_STOP = "via_stop"          # user-facing search text
 CONF_VIA_STOP_ID = "via_stop_id"    # resolved stop ID used for matching
 CONF_VIA_STOP_NAME = "via_stop_name"  # resolved display name
 CONF_MAX_DEPARTURES = "max_departures"
+CONF_DURATION = "duration"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_API_BASE = "api_base"
 
 DEFAULT_MAX_DEPARTURES = 5
 DEFAULT_SCAN_INTERVAL = 300  # seconds
-DEFAULT_DURATION = 120  # minutes to look ahead
+DEFAULT_DURATION = 360  # minutes to look ahead
 
 # Exact product values returned by oebb.transport.rest line.product field
 PRODUCT_NAMES = {

@@ -16,7 +16,9 @@ from .const import (
     CONF_LINE_FILTER,
     CONF_VIA_STOP_ID,
     CONF_MAX_DEPARTURES,
+    CONF_DURATION,
     DEFAULT_MAX_DEPARTURES,
+    DEFAULT_DURATION,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,6 +42,7 @@ class AustriaTransitCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         # direction_text_filter: terminus name substring, only used without via stop
         self._direction_text_filter: str | None = config.get(CONF_DIRECTION_FILTER) or None
         self._max_departures: int = config.get(CONF_MAX_DEPARTURES, DEFAULT_MAX_DEPARTURES)
+        self._duration: int = config.get(CONF_DURATION, DEFAULT_DURATION)
 
     async def _async_update_data(self) -> list[dict[str, Any]]:
         try:
@@ -50,6 +53,8 @@ class AustriaTransitCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
                 direction_text_filter=self._direction_text_filter,
                 # Fetch extra to account for client-side line filtering
                 max_results=max(self._max_departures * 4, 30),
+                duration=self._duration,
             )
         except Exception as err:
-            raise UpdateFailed(f"Error communicating with Austria Transit API: {err}") from err
+            detail = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
+            raise UpdateFailed(f"Error communicating with Austria Transit API: {detail}") from err
