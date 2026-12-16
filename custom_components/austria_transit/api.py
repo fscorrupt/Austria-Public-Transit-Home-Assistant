@@ -9,7 +9,7 @@ from typing import Any
 
 import aiohttp
 
-from .const import API_BASE_DEFAULT, DEFAULT_DURATION, OEBB_AID
+from .const import API_BASE_DEFAULT, DEFAULT_DURATION, OEBB_AID, PRODUCT_TO_PCLS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ _CAT_TO_PRODUCT: dict[str, str] = {
     "RJX": "nationalExpress", "RJ": "nationalExpress", "ICE": "nationalExpress",
     "NJ": "nationalExpress", "EN": "nationalExpress",
     "EC": "national", "IC": "national", "WB": "national", "RGJ": "national",
-    "D": "interregional",
+    "D": "interregional", "IR": "interregional",
     "REX": "regional", "R": "regional", "CJX": "regional",
     "S": "suburban",
     "BUS": "bus", "OBUS": "bus", "O-BUS": "bus",
@@ -129,6 +129,7 @@ class AustriaTransitAPI:
         direction_text_filter: str | None = None,
         max_results: int = 20,
         duration: int = DEFAULT_DURATION,
+        products: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Fetch departures from a stop.
 
@@ -150,6 +151,10 @@ class AustriaTransitAPI:
         }
         if direction_stop_id:
             req["dirLoc"] = {"extId": direction_stop_id, "type": "S"}
+        if products:
+            mask = _products_to_pcls(products)
+            if mask:
+                req["jnyFltrL"] = [{"type": "PROD", "mode": "INC", "value": str(mask)}]
 
         data = await self._post(self._envelope([{"meth": "StationBoard", "req": req}]))
         svc = data["svcResL"][0]
@@ -292,6 +297,14 @@ def _line_matches(
         elif product not in _LONG_DISTANCE_PRODUCTS and len(parts) >= 2 and f == parts[-1]:
             return True
     return False
+
+
+def _products_to_pcls(products: list[str]) -> int:
+    """Convert product type strings to a HAFAS PROD filter bitmask."""
+    mask = 0
+    for p in products:
+        mask |= PRODUCT_TO_PCLS.get(p, 0)
+    return mask
 
 
 def _pcls_to_products(pcls: int) -> list[str]:

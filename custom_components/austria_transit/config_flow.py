@@ -9,6 +9,11 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
 from .api import AustriaTransitAPI
 from .const import (
@@ -17,6 +22,7 @@ from .const import (
     CONF_STOP_NAME,
     CONF_DIRECTION_FILTER,
     CONF_LINE_FILTER,
+    CONF_PRODUCTS,
     CONF_VIA_STOP,
     CONF_VIA_STOP_ID,
     CONF_VIA_STOP_NAME,
@@ -29,6 +35,7 @@ from .const import (
     DEFAULT_DURATION,
     DEFAULT_SCAN_INTERVAL,
     PRODUCT_NAMES,
+    PRODUCT_TO_PCLS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,6 +47,18 @@ def _format_stop_label(stop: dict[str, Any]) -> str:
     if products:
         return f"{stop['name']} ({', '.join(products)})"
     return stop["name"]
+
+
+def _product_selector() -> SelectSelector:
+    """Build a multi-select dropdown for HAFAS transport mode filtering."""
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=list(PRODUCT_TO_PCLS.keys()),
+            multiple=True,
+            mode=SelectSelectorMode.DROPDOWN,
+            translation_key="products",
+        )
+    )
 
 
 class AustriaTransitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -130,6 +149,7 @@ class AustriaTransitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def _configure_schema(self) -> vol.Schema:
         return vol.Schema({
             vol.Optional(CONF_LINE_FILTER, default=""): str,
+            vol.Optional(CONF_PRODUCTS, default=[]): _product_selector(),
             vol.Optional(CONF_VIA_STOP, default=""): str,
             vol.Optional(CONF_DIRECTION_FILTER, default=""): str,
             vol.Optional(CONF_MAX_DEPARTURES, default=DEFAULT_MAX_DEPARTURES): vol.All(int, vol.Range(min=1, max=10)),
@@ -173,6 +193,7 @@ class AustriaTransitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_STOP_ID: self._prefill["stop_id"],
             CONF_STOP_NAME: self._prefill["stop_name"],
             CONF_LINE_FILTER: p.get(CONF_LINE_FILTER) or "",
+            CONF_PRODUCTS: list(p.get(CONF_PRODUCTS) or []),
             CONF_DIRECTION_FILTER: p.get(CONF_DIRECTION_FILTER) or "",
             CONF_VIA_STOP: p.get(CONF_VIA_STOP) or "",
             CONF_VIA_STOP_ID: via_stop["id"] if via_stop else "",
@@ -189,6 +210,8 @@ class AustriaTransitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             title += f" → {data[CONF_DIRECTION_FILTER]}"
 
         unique = f"{data[CONF_STOP_ID]}_{data[CONF_VIA_STOP_ID]}_{data[CONF_DIRECTION_FILTER]}_{data[CONF_LINE_FILTER]}"
+        if data[CONF_PRODUCTS]:
+            unique += f"_{','.join(sorted(data[CONF_PRODUCTS]))}"
         await self.async_set_unique_id(unique)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(title=title, data=data)
@@ -245,6 +268,7 @@ class AustriaTransitOptionsFlow(config_entries.OptionsFlow):
         via_suggested = cur.get(CONF_VIA_STOP_NAME) or cur.get(CONF_VIA_STOP) or ""
         suggested = {
             CONF_LINE_FILTER: cur.get(CONF_LINE_FILTER, ""),
+            CONF_PRODUCTS: list(cur.get(CONF_PRODUCTS) or []),
             CONF_VIA_STOP: via_suggested,
             CONF_DIRECTION_FILTER: cur.get(CONF_DIRECTION_FILTER, ""),
             CONF_API_BASE: cur.get(CONF_API_BASE, API_BASE_DEFAULT),
@@ -276,6 +300,7 @@ class AustriaTransitOptionsFlow(config_entries.OptionsFlow):
         cur = self._merged()
         options = {
             CONF_LINE_FILTER: p.get(CONF_LINE_FILTER) or "",
+            CONF_PRODUCTS: list(p.get(CONF_PRODUCTS) or []),
             CONF_DIRECTION_FILTER: p.get(CONF_DIRECTION_FILTER) or "",
             CONF_VIA_STOP: p.get(CONF_VIA_STOP) or "",
             CONF_VIA_STOP_ID: via_stop["id"] if via_stop else "",
@@ -294,6 +319,7 @@ class AustriaTransitOptionsFlow(config_entries.OptionsFlow):
         # rather than voluptuous substituting the old value back in.
         return vol.Schema({
             vol.Optional(CONF_LINE_FILTER): str,
+            vol.Optional(CONF_PRODUCTS): _product_selector(),
             vol.Optional(CONF_VIA_STOP): str,
             vol.Optional(CONF_DIRECTION_FILTER): str,
             vol.Optional(CONF_MAX_DEPARTURES, default=cur.get(CONF_MAX_DEPARTURES, DEFAULT_MAX_DEPARTURES)): vol.All(int, vol.Range(min=1, max=10)),

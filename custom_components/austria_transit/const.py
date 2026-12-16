@@ -10,6 +10,7 @@ CONF_STOP_ID = "stop_id"
 CONF_STOP_NAME = "stop_name"
 CONF_DIRECTION_FILTER = "direction_filter"
 CONF_LINE_FILTER = "line_filter"
+CONF_PRODUCTS = "products"
 CONF_VIA_STOP = "via_stop"          # user-facing search text
 CONF_VIA_STOP_ID = "via_stop_id"    # resolved stop ID used for matching
 CONF_VIA_STOP_NAME = "via_stop_name"  # resolved display name
@@ -34,4 +35,18 @@ PRODUCT_NAMES = {
     "subway": "U-Bahn",
     "tram": "Tram",
     "onCall": "Rufbus",
+}
+
+# ÖBB HAFAS StationBoard PROD bitmasks (verified against fahrplan.oebb.at)
+PRODUCT_TO_PCLS: dict[str, int] = {
+    "nationalExpress": 1 | 2,
+    "national": 4 | 4096,
+    "interregional": 8,
+    "regional": 16,
+    "suburban": 32,
+    "subway": 256,
+    "tram": 512,
+    "bus": 64,
+    "ferry": 128,
+    "onCall": 1024,
 }

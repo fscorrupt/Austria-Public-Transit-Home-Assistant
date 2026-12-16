@@ -14,6 +14,7 @@ from .const import (
     CONF_STOP_ID,
     CONF_DIRECTION_FILTER,
     CONF_LINE_FILTER,
+    CONF_PRODUCTS,
     CONF_VIA_STOP_ID,
     CONF_MAX_DEPARTURES,
     CONF_DURATION,
@@ -39,6 +40,8 @@ class AustriaTransitCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         self._direction_stop_id: str | None = config.get(CONF_VIA_STOP_ID) or None
         # line_filter: comma-separated names, e.g. "3,4" or "REX,WB"
         self._line_filter: str | None = config.get(CONF_LINE_FILTER) or None
+        # products: optional list of product keys (e.g. ["bus", "suburban"])
+        self._products: list[str] = list(config.get(CONF_PRODUCTS) or [])
         # direction_text_filter: terminus name substring, only used without via stop
         self._direction_text_filter: str | None = config.get(CONF_DIRECTION_FILTER) or None
         self._max_departures: int = config.get(CONF_MAX_DEPARTURES, DEFAULT_MAX_DEPARTURES)
@@ -61,6 +64,7 @@ class AustriaTransitCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
                 direction_text_filter=self._direction_text_filter,
                 max_results=fetch_limit,
                 duration=self._duration,
+                products=self._products or None,
             )
             return departures[: max(self._max_departures * 2, 20)]
         except Exception as err:
