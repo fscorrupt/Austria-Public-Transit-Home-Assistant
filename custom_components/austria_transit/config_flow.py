@@ -28,9 +28,18 @@ from .const import (
     DEFAULT_MAX_DEPARTURES,
     DEFAULT_DURATION,
     DEFAULT_SCAN_INTERVAL,
+    PRODUCT_NAMES,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _format_stop_label(stop: dict[str, Any]) -> str:
+    """Format a stop candidate for dropdown display with all readable product names."""
+    products = [PRODUCT_NAMES.get(p, p) for p in stop.get("products", [])]
+    if products:
+        return f"{stop['name']} ({', '.join(products)})"
+    return stop["name"]
 
 
 class AustriaTransitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -81,7 +90,7 @@ class AustriaTransitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="pick_stop",
             data_schema=vol.Schema({
                 vol.Required("stop"): vol.In({
-                    s["id"]: f"{s['name']} ({', '.join(s['products'][:3])})"
+                    s["id"]: _format_stop_label(s)
                     for s in self._stop_candidates
                 }),
             }),
@@ -149,7 +158,7 @@ class AustriaTransitConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="pick_via_stop",
             data_schema=vol.Schema({
                 vol.Required("via_stop"): vol.In({
-                    s["id"]: f"{s['name']} ({', '.join(s['products'][:3])})"
+                    s["id"]: _format_stop_label(s)
                     for s in self._via_candidates
                 }),
             }),
@@ -256,7 +265,7 @@ class AustriaTransitOptionsFlow(config_entries.OptionsFlow):
             step_id="pick_via_stop",
             data_schema=vol.Schema({
                 vol.Required("via_stop"): vol.In({
-                    s["id"]: f"{s['name']} ({', '.join(s['products'][:3])})"
+                    s["id"]: _format_stop_label(s)
                     for s in self._via_candidates
                 }),
             }),

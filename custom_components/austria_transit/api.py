@@ -27,16 +27,18 @@ _INTERNAL_CODES = {"showAsEmergency"}
 
 # Map trimmed catOut value → our internal product type
 _CAT_TO_PRODUCT: dict[str, str] = {
-    "RJ": "nationalExpress", "ICE": "nationalExpress",
+    "RJX": "nationalExpress", "RJ": "nationalExpress", "ICE": "nationalExpress",
     "NJ": "nationalExpress", "EN": "nationalExpress",
-    "EC": "national", "IC": "national",
+    "EC": "national", "IC": "national", "WB": "national", "RGJ": "national",
     "D": "interregional",
     "REX": "regional", "R": "regional", "CJX": "regional",
     "S": "suburban",
-    "BUS": "bus", "OBUS": "bus",
+    "BUS": "bus", "OBUS": "bus", "O-BUS": "bus",
     "U": "subway",
     "STR": "tram", "TRAM": "tram",
 }
+
+_LONG_DISTANCE_PRODUCTS = {"nationalExpress", "national", "interregional"}
 
 
 def _build_ssl_context() -> ssl.SSLContext:
@@ -133,8 +135,9 @@ class AustriaTransitAPI:
         direction_stop_id: HAFAS stop ID used as dirLoc — the mgate filters
             server-side to only trips whose route passes through that stop.
 
-        line_filter: comma-separated short line names (e.g. "S2,REX").
-            Matched case-insensitively against nameS; OR logic.
+        line_filter: comma-separated line names, categories, or line numbers
+            (e.g. "S2,REX" or "120,130,140,160"). Matched case-insensitively
+            against exact line name, category prefix, or line identifier; OR logic.
 
         direction_text_filter: substring match on the terminus (dirTxt).
             Only useful when direction_stop_id is not set.
@@ -182,7 +185,7 @@ class AustriaTransitAPI:
 
             direction: str = jny.get("dirTxt") or ""
 
-            if line_filters and not any(f in line_name.lower() for f in line_filters):
+            if line_filters and not _line_matches(line_name, prod_ctx, product, line_filters):
                 continue
             if direction_text_filter and direction_text_filter.lower() not in direction.lower():
                 continue
@@ -261,12 +264,58 @@ def _cat_to_product(prod_ctx: dict) -> str:
     return _CAT_TO_PRODUCT.get(cat, "regional")
 
 
+def _line_matches(
+    line_name: str,
+    prod_ctx: dict[str, Any],
+    product: str,
+    line_filters: set[str],
+) -> bool:
+    """Return True if a departure matches any entry in line_filters."""
+    line_lower = line_name.strip().lower()
+    line_compact = line_lower.replace(" ", "")
+    parts = line_lower.split()
+    cat_out = (prod_ctx.get("catOut") or prod_ctx.get("catOutS") or "").strip().lower()
+    prod_line = (prod_ctx.get("line") or "").strip().lower()
+
+    for f in line_filters:
+        f_compact = f.replace(" ", "")
+        # 1. Exact line name match (also ignoring whitespace, e.g. "S3" == "S 3")
+        if f == line_lower or f_compact == line_compact:
+            return True
+        # 2. Category / prefix token match (e.g. "WB" -> "WB 111", "REX" -> "REX 1", "S" -> "S 3"/"S1")
+        if (parts and f == parts[0]) or (cat_out and f == cat_out):
+            return True
+        # 3. Line identifier match (e.g. "160" -> "Bus 160", but NOT "RJX 160" which has no line)
+        if prod_line:
+            if f == prod_line:
+                return True
+        elif product not in _LONG_DISTANCE_PRODUCTS and len(parts) >= 2 and f == parts[-1]:
+            return True
+    return False
+
+
 def _pcls_to_products(pcls: int) -> list[str]:
-    """Convert pCls bitmask to list of product type strings."""
-    bits = {1: "nationalExpress", 4: "national", 8: "interregional",
-            16: "regional", 32: "suburban", 64: "bus",
-            128: "subway", 256: "tram", 512: "onCall"}
-    return [name for bit, name in bits.items() if pcls & bit]
+    """Convert pCls bitmask to deduplicated list of product type strings."""
+    bits = (
+        (1, "nationalExpress"),
+        (2, "nationalExpress"),
+        (4, "national"),
+        (8, "interregional"),
+        (16, "regional"),
+        (32, "suburban"),
+        (64, "bus"),
+        (128, "ferry"),
+        (256, "subway"),
+        (512, "tram"),
+        (1024, "onCall"),
+        (2048, "bus"),
+        (4096, "national"),
+    )
+    products: list[str] = []
+    for bit, name in bits:
+        if (pcls & bit) and name not in products:
+            products.append(name)
+    return products
 
 
 def _extract_remarks(msg_list: list[dict], rem_list: list[dict], him_list: list[dict]) -> list[dict]:

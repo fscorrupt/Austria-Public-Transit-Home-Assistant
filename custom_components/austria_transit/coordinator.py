@@ -45,16 +45,24 @@ class AustriaTransitCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
         self._duration: int = config.get(CONF_DURATION, DEFAULT_DURATION)
 
     async def _async_update_data(self) -> list[dict[str, Any]]:
+        has_client_filter = bool(self._line_filter or self._direction_text_filter)
+        if has_client_filter and not self._direction_stop_id:
+            fetch_limit = min(max(self._max_departures * 40, 200), 300)
+        elif has_client_filter:
+            fetch_limit = max(self._max_departures * 10, 60)
+        else:
+            fetch_limit = max(self._max_departures * 4, 30)
+
         try:
-            return await self._api.get_departures(
+            departures = await self._api.get_departures(
                 self._stop_id,
                 direction_stop_id=self._direction_stop_id,
                 line_filter=self._line_filter,
                 direction_text_filter=self._direction_text_filter,
-                # Fetch extra to account for client-side line filtering
-                max_results=max(self._max_departures * 4, 30),
+                max_results=fetch_limit,
                 duration=self._duration,
             )
+            return departures[: max(self._max_departures * 2, 20)]
         except Exception as err:
             detail = f"{type(err).__name__}: {err}" if str(err) else type(err).__name__
             raise UpdateFailed(f"Error communicating with Austria Transit API: {detail}") from err
